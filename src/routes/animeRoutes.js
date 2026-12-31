@@ -6,6 +6,7 @@ import { animeService } from "../services/animeService.js";
 import { communityStore } from "../services/communityStore.js";
 import { handleStreamProxy } from "./streamProxy.js";
 import { handleImageProxy } from "./imageProxy.js";
+import { authStore } from "../services/authStore.js";
 import { generateVerifiedQrisPayloadAndSvg } from "../utils/qrisSecurity.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -154,7 +155,11 @@ animeRouter.get("/health", (_req, res) => {
   res.json({
     ok: true,
     statusCode: 200,
-    data: animeService.getHealth(),
+    data: {
+      ...animeService.getHealth(),
+      // Status driver database auth (tanpa kredensial): supabase|appwrite|local-json
+      authDatabase: authStore.getDriverInfo(),
+    },
   });
 });
 

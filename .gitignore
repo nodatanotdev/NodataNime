@@ -10,3 +10,4 @@ dist/
 Unselected files/
 data/admin-store.json
 data/community-store.json
+data/auth-store.json

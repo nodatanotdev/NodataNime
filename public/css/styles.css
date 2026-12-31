@@ -721,6 +721,7 @@ textarea {
   .nd-topbar-inner.is-search-active .nd-brand-text,
   .nd-topbar-inner.is-search-active #qrisSupportTopBtn,
   .nd-topbar-inner.is-search-active #pwaInstallBtn,
+  .nd-topbar-inner.is-search-active #authWrap,
   .nd-topbar-inner.is-search-active #notifWrap {
     display: none;
   }
@@ -735,6 +736,7 @@ textarea {
     .nd-topbar-inner:has(.nd-search-field:focus-within) .nd-brand-text,
     .nd-topbar-inner:has(.nd-search-field:focus-within) #qrisSupportTopBtn,
     .nd-topbar-inner:has(.nd-search-field:focus-within) #pwaInstallBtn,
+    .nd-topbar-inner:has(.nd-search-field:focus-within) #authWrap,
     .nd-topbar-inner:has(.nd-search-field:focus-within) #notifWrap {
       display: none;
     }
@@ -4522,5 +4524,121 @@ textarea {
   .nd-data-compare-grid,
   .nd-data-warn-actions {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ===== Akun Penonton: tombol Masuk & menu akun di topbar ===== */
+.nd-auth-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.nd-auth-btn {
+  text-decoration: none;
+  max-width: 190px;
+}
+.nd-auth-btn.is-logged {
+  border-color: rgba(255, 42, 75, 0.45);
+  background: linear-gradient(135deg, rgba(255, 42, 75, 0.28), rgba(229, 9, 20, 0.28));
+}
+.nd-auth-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ff2a4b, #e50914);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.nd-auth-btn-label {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nd-auth-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 232px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+  padding: 10px;
+  z-index: 120;
+}
+.nd-auth-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 8px;
+}
+.nd-auth-menu-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nd-auth-menu-email {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nd-auth-menu-item {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  text-decoration: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nd-auth-menu-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.nd-auth-menu-logout {
+  color: #ffb4c0;
+}
+.nd-auth-menu-note {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  padding: 8px 10px 2px;
+  margin: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 640px) {
+  .nd-auth-btn-label {
+    display: none;
+  }
+  .nd-auth-btn {
+    padding: 0;
+    width: 34px;
+    height: 34px;
+    justify-content: center;
+    min-width: 34px;
+  }
+  .nd-auth-menu {
+    position: fixed;
+    top: 64px;
+    right: 12px;
   }
 }

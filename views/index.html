@@ -142,6 +142,27 @@
           <span class="nd-pwa-btn-label">Aplikasi</span>
         </button>
 
+        <!-- Tombol Akun / Masuk -->
+        <div class="nd-auth-wrap" id="authWrap">
+          <a href="/login" id="authTopBtn" class="nd-pwa-btn nd-auth-btn" title="Masuk ke akun NodataNime" aria-label="Masuk ke akun NodataNime" aria-haspopup="menu" aria-expanded="false">
+            <span class="nd-auth-avatar" id="authTopAvatar" hidden aria-hidden="true">N</span>
+            <svg id="authTopUserIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span class="nd-pwa-btn-label nd-auth-btn-label" id="authTopBtnLabel">Masuk</span>
+          </a>
+          <div class="nd-auth-menu" id="authMenu" hidden role="menu" aria-label="Menu akun">
+            <div class="nd-auth-menu-head">
+              <span class="nd-auth-menu-name" id="authMenuName">Penonton</span>
+              <small class="nd-auth-menu-email" id="authMenuEmail"></small>
+            </div>
+            <a href="/watchlist" class="nd-auth-menu-item" role="menuitem">Koleksi Saya</a>
+            <button type="button" class="nd-auth-menu-item nd-auth-menu-logout" id="authLogoutBtn" role="menuitem">Keluar</button>
+            <p class="nd-auth-menu-note">Koleksi &amp; riwayat tersinkron ke akunmu.</p>
+          </div>
+        </div>
+
         <!-- Panel Obrolan & Info Komunitas Interaktif -->
         <div class="nd-notif-wrap" id="notifWrap">
           <button type="button" id="notifBtn" class="nd-icon-btn" title="Obrolan &amp; Info Komunitas" aria-label="Obrolan dan Info Komunitas" aria-expanded="false">
@@ -849,5 +870,6 @@
   <div id="toastRoot" class="nd-toast-root" aria-live="polite"></div>
 
   <script type="module" src="/js/app.js?v=7.3"></script>
+  <script src="/js/auth-ui.js?v=7.3" defer></script>
 </body>
 </html>

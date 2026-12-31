@@ -5,6 +5,7 @@ import express from "express";
 import cors from "cors";
 import compression from "compression";
 import { animeRouter } from "./routes/animeRoutes.js";
+import { authRouter } from "./routes/authRoutes.js";
 import { PINNED_QRIS_CONFIG, verifyPosterFileIntegrity } from "./utils/qrisSecurity.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,6 +48,14 @@ const indexHtmlPath = resolveExistingPath([
   path.join(__dirname, "../../views/index.html"),
 ]);
 const indexHtmlContent = fs.readFileSync(indexHtmlPath, "utf8");
+const loginHtmlPath = resolveExistingPath([
+  path.join(__dirname, "../views/login.html"),
+  path.join(process.cwd(), "views/login.html"),
+  path.join(__dirname, "../../views/login.html"),
+]);
+const loginHtmlContent = fs.existsSync(loginHtmlPath)
+  ? fs.readFileSync(loginHtmlPath, "utf8")
+  : "";
 
 /**
  * Menormalkan path request apabila proxy/rewrite meneruskan query `__vpath`.
@@ -96,7 +105,9 @@ export function createApp() {
   });
 
   app.use(compression());
-  app.use(express.json({ limit: "16kb", strict: true }));
+  // 128kb cukup untuk sinkronisasi watchlist/riwayat akun (PUT /api/auth/data)
+  // sekaligus tetap membatasi ukuran body secara ketat.
+  app.use(express.json({ limit: "128kb", strict: true }));
 
   // Header keamanan berlapis (tetap mengizinkan penyematan iframe Live Preview melalui frame-ancestors)
   app.use((_req, res, next) => {
@@ -109,7 +120,18 @@ export function createApp() {
     next();
   });
 
+  app.use("/api", authRouter);
   app.use("/api", animeRouter);
+
+  // Halaman Akun: Masuk (/login, /masuk) & Daftar (/daftar)
+  const serveLoginPage = (_req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=UTF-8");
+    res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    res.status(200).send(loginHtmlContent);
+  };
+  app.get("/login", serveLoginPage);
+  app.get("/masuk", serveLoginPage);
+  app.get("/daftar", serveLoginPage);
 
   // Verifikasi integritas SHA-256 berkas poster QRIS resmi sebelum disajikan ke browser
   app.get("/assets/qris-nodatashop.jpg", (_req, res, next) => {
