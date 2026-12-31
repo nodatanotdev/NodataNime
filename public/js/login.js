@@ -12,7 +12,6 @@
   var alreadyUserName = document.getElementById("alreadyUserName");
   var alreadyAvatar = document.getElementById("alreadyAvatar");
   var logoutBtn = document.getElementById("logoutBtn");
-  var dbStatusText = document.getElementById("dbStatusText");
   var loginSubmitBtn = document.getElementById("loginSubmitBtn");
   var registerSubmitBtn = document.getElementById("registerSubmitBtn");
 
@@ -90,21 +89,6 @@
     return json.data;
   }
 
-  function databaseLabel(db) {
-    if (!db) return "Database akun tidak diketahui.";
-    var name =
-      db.driver === "supabase"
-        ? "Supabase (cloud gratis)"
-        : db.driver === "appwrite"
-          ? "Appwrite (cloud gratis)"
-          : "database lokal server";
-    var text = "Tersimpan aman di " + name + ".";
-    if (db.fallbackLocal) {
-      text += " Cloud sedang tidak terjangkau, mode cadangan lokal aktif.";
-    }
-    return text;
-  }
-
   function showAlreadyLogged(user) {
     if (!user) return;
     if (alreadyLogged) alreadyLogged.hidden = false;
@@ -121,16 +105,12 @@
       var res = await fetch("/api/auth/status", { credentials: "same-origin" });
       var json = await res.json();
       if (json && json.ok && json.data) {
-        if (dbStatusText) dbStatusText.textContent = databaseLabel(json.data.database);
         if (json.data.authenticated && json.data.user) {
           showAlreadyLogged(json.data.user);
         }
       }
     } catch (err) {
-      if (dbStatusText) {
-        dbStatusText.textContent =
-          "Tidak dapat memeriksa database saat ini. Pastikan koneksi internet aktif.";
-      }
+      // Status tidak tersedia (mis. offline): form tetap dapat dipakai seperti biasa.
     }
   }
 

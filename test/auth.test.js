@@ -84,6 +84,8 @@ describe("Auth Penonton: halaman login, register/login, sesi cookie, sinkronisas
       assert.match(html, /id="loginForm"/);
       assert.match(html, /id="registerForm"/);
       assert.match(html, /\/js\/login\.js/);
+      assert.doesNotMatch(html, /Koleksi tersinkron|Riwayat lintas perangkat|Tersimpan aman di/);
+      assert.doesNotMatch(html, /nd-login-perks|nd-login-dbnote|dbStatusText/);
       assert.doesNotMatch(html, /on(error|click|load)\s*=/i);
     }
   });
