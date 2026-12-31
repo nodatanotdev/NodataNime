@@ -195,30 +195,6 @@
       cursor: pointer;
       padding: 0;
     }
-    .nd-login-dbnote {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      font-size: 12px;
-      line-height: 1.5;
-      color: var(--text-muted);
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin: 18px 0 0;
-    }
-    .nd-login-dbnote svg { flex-shrink: 0; margin-top: 1px; }
-    .nd-login-perks {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 6px 14px;
-      margin-top: 14px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-    }
     .nd-login-already { text-align: center; }
     .nd-login-avatar {
       width: 58px;
@@ -346,17 +322,6 @@
           <button type="submit" class="nd-login-submit" id="registerSubmitBtn">Buat Akun Gratis</button>
           <p class="nd-login-switch">Sudah punya akun? <button type="button" data-auth-goto="login">Masuk di sini</button></p>
         </form>
-      </div>
-
-      <p class="nd-login-dbnote" id="dbStatusNote">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
-        <span id="dbStatusText">Memeriksa koneksi database akun…</span>
-      </p>
-
-      <div class="nd-login-perks" aria-hidden="true">
-        <span>Koleksi tersinkron</span>
-        <span>Riwayat lintas perangkat</span>
-        <span>Tanpa iklan</span>
       </div>
     </section>
 
