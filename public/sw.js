@@ -4,10 +4,13 @@ const API_CACHE = `${CACHE_VERSION}-api`;
 
 const PRECACHE_URLS = [
   "/",
+  "/login",
   "/offline.html",
   "/manifest.webmanifest",
   "/css/styles.css?v=7.3",
   "/js/app.js?v=7.3",
+  "/js/login.js?v=7.3",
+  "/js/auth-ui.js?v=7.3",
   "/assets/favicon.svg",
   "/assets/no-cover.svg",
   "/assets/no-banner.svg",
@@ -65,11 +68,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Jangan pernah men-cache stream video, proxy gambar biner, maupun endpoint verifikasi QRIS dinamis (/api/support/*)
+  // Jangan pernah men-cache stream video, proxy gambar biner, endpoint verifikasi QRIS dinamis (/api/support/*),
+  // maupun endpoint auth (/api/auth/*) agar status sesi tidak pernah basi dari cache.
   if (
     url.pathname.startsWith("/api/anime/stream-proxy") ||
     url.pathname.startsWith("/api/anime/image-proxy") ||
     url.pathname.startsWith("/api/support/") ||
+    url.pathname.startsWith("/api/auth/") ||
     url.pathname.endsWith(".mp4")
   ) {
     return;
@@ -105,13 +110,27 @@ self.addEventListener("fetch", (event) => {
       fetch(request)
         .then((response) => {
           const ct = (response.headers.get("content-type") || "").toLowerCase();
-          if (response && response.ok && ct.includes("text/html")) {
+          // Hanya beranda yang boleh menimpa cache "/" — halaman /login TIDAK boleh.
+          if (
+            response &&
+            response.ok &&
+            ct.includes("text/html") &&
+            (url.pathname === "/" || url.pathname === "/index.html")
+          ) {
             const copy = response.clone();
             caches.open(STATIC_CACHE).then((cache) => cache.put("/", copy));
           }
           return response;
         })
         .catch(async () => {
+          if (
+            url.pathname === "/login" ||
+            url.pathname === "/masuk" ||
+            url.pathname === "/daftar"
+          ) {
+            const loginPage = await caches.match("/login");
+            if (loginPage) return loginPage;
+          }
           const shell = await caches.match("/");
           if (shell) return shell;
           return caches.match("/offline.html");

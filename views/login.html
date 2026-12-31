@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#03050c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NodataNime" />
+  <meta name="application-name" content="NodataNime" />
+  <title>Masuk &amp; Daftar — NodataNime</title>
+  <meta name="description" content="Masuk atau buat akun NodataNime gratis. Koleksi anime dan riwayat tontonan tersinkron aman di database server." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css?v=7.3" />
+  <style>
+    .nd-login-body {
+      min-height: 100dvh;
+      margin: 0;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 42, 75, 0.18), transparent 55%),
+        radial-gradient(circle at 85% 90%, rgba(229, 9, 20, 0.10), transparent 50%),
+        #03050c;
+    }
+    .nd-login-shell {
+      width: min(440px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 22px 0 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .nd-login-back {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .nd-login-back:hover { color: var(--text-primary); }
+    .nd-login-card {
+      background: rgba(16, 19, 28, 0.82);
+      border: 1px solid var(--border-subtle);
+      border-radius: 22px;
+      padding: 28px 24px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(14px);
+    }
+    .nd-login-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .nd-login-brand img { width: 52px; height: 52px; }
+    .nd-login-brand-name {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+    .nd-login-brand-name span { color: var(--accent-bright); }
+    .nd-login-brand-sub {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      color: var(--text-muted);
+    }
+    .nd-login-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 4px;
+      margin-bottom: 18px;
+    }
+    .nd-login-tab {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nd-login-tab.is-active {
+      background: linear-gradient(135deg, #ff2a4b, #e50914);
+      color: #fff;
+    }
+    .nd-login-msg {
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      margin-bottom: 14px;
+      background: rgba(229, 9, 20, 0.14);
+      border: 1px solid rgba(255, 42, 75, 0.35);
+      color: #ffb4c0;
+    }
+    .nd-login-msg.is-success {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+    }
+    .nd-login-field { margin-bottom: 13px; }
+    .nd-login-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--text-secondary);
+      margin-bottom: 7px;
+    }
+    .nd-login-input {
+      width: 100%;
+      box-sizing: border-box;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+    .nd-login-input:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .nd-login-input::placeholder { color: var(--text-muted); }
+    .nd-login-passwrap { position: relative; }
+    .nd-login-passwrap .nd-login-input { padding-right: 46px; }
+    .nd-login-eye {
+      position: absolute;
+      top: 50%;
+      right: 6px;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .nd-login-eye:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.06); }
+    .nd-login-submit {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px;
+      margin-top: 4px;
+      background: linear-gradient(135deg, #ff2a4b, #e50914);
+      color: #fff;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .nd-login-submit:hover { transform: translateY(-1px); }
+    .nd-login-submit:disabled { opacity: 0.55; cursor: wait; transform: none; }
+    .nd-login-switch {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 15px;
+    }
+    .nd-login-switch button {
+      border: 0;
+      background: none;
+      color: var(--accent-bright);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0;
+    }
+    .nd-login-dbnote {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin: 18px 0 0;
+    }
+    .nd-login-dbnote svg { flex-shrink: 0; margin-top: 1px; }
+    .nd-login-perks {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 14px;
+      margin-top: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .nd-login-already { text-align: center; }
+    .nd-login-avatar {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #ff2a4b, #e50914);
+    }
+    .nd-login-already-name { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+    .nd-login-already-sub { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; }
+    .nd-login-already-actions { display: flex; flex-direction: column; gap: 9px; }
+    .nd-login-home-btn {
+      display: block;
+      text-decoration: none;
+      text-align: center;
+      border-radius: 12px;
+      padding: 13px;
+      background: linear-gradient(135deg, #ff2a4b, #e50914);
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .nd-login-logout-btn {
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .nd-login-foot {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="nd-login-body">
+  <main class="nd-login-shell">
+    <a href="/" class="nd-login-back" aria-label="Kembali ke Beranda NodataNime">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      <span>Kembali ke Beranda</span>
+    </a>
+
+    <section class="nd-login-card" aria-label="Masuk atau daftar akun NodataNime">
+      <div class="nd-login-brand">
+        <img src="/assets/favicon.svg" alt="Logo NodataNime" width="52" height="52" />
+        <div class="nd-login-brand-name">Nodata<span>Nime</span></div>
+        <div class="nd-login-brand-sub">AKUN PENONTON</div>
+      </div>
+
+      <div id="alreadyLogged" class="nd-login-already" hidden>
+        <div class="nd-login-avatar" id="alreadyAvatar" aria-hidden="true">N</div>
+        <div class="nd-login-already-name" id="alreadyUserName">Penonton</div>
+        <p class="nd-login-already-sub">Kamu sudah masuk. Selamat melanjutkan maraton anime!</p>
+        <div class="nd-login-already-actions">
+          <a href="/" class="nd-login-home-btn">Ke Beranda</a>
+          <button type="button" id="logoutBtn" class="nd-login-logout-btn">Keluar dari Akun</button>
+        </div>
+      </div>
+
+      <div id="authForms">
+        <div class="nd-login-tabs" role="tablist" aria-label="Pilih Masuk atau Daftar">
+          <button type="button" class="nd-login-tab is-active" id="tabLoginBtn" data-auth-tab="login" role="tab" aria-selected="true">Masuk</button>
+          <button type="button" class="nd-login-tab" id="tabRegisterBtn" data-auth-tab="register" role="tab" aria-selected="false">Daftar</button>
+        </div>
+
+        <div id="authMsg" class="nd-login-msg" role="alert" hidden></div>
+
+        <form id="loginForm" autocomplete="on" novalidate>
+          <div class="nd-login-field">
+            <label for="loginIdentifier">Email atau Username</label>
+            <input class="nd-login-input" type="text" id="loginIdentifier" name="login" placeholder="contoh: nama@email.com" autocomplete="username" maxlength="254" required />
+          </div>
+          <div class="nd-login-field">
+            <label for="loginPassword">Kata Sandi</label>
+            <div class="nd-login-passwrap">
+              <input class="nd-login-input" type="password" id="loginPassword" name="password" placeholder="Kata sandi kamu" autocomplete="current-password" maxlength="128" required />
+              <button type="button" class="nd-login-eye" data-toggle-password-for="loginPassword" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="nd-login-submit" id="loginSubmitBtn">Masuk</button>
+          <p class="nd-login-switch">Belum punya akun? <button type="button" data-auth-goto="register">Daftar gratis</button></p>
+        </form>
+
+        <form id="registerForm" autocomplete="on" hidden>
+          <div class="nd-login-field">
+            <label for="registerDisplayName">Nama Tampilan <span style="color: var(--text-muted)">(opsional)</span></label>
+            <input class="nd-login-input" type="text" id="registerDisplayName" name="displayName" placeholder="Nama yang tampil di komentar" autocomplete="nickname" maxlength="40" />
+          </div>
+          <div class="nd-login-field">
+            <label for="registerUsername">Username</label>
+            <input class="nd-login-input" type="text" id="registerUsername" name="username" placeholder="3–24 karakter: huruf, angka, _" autocomplete="username" pattern="[A-Za-z0-9_]{3,24}" title="3–24 karakter huruf, angka, atau garis bawah" maxlength="24" required />
+          </div>
+          <div class="nd-login-field">
+            <label for="registerEmail">Email</label>
+            <input class="nd-login-input" type="email" id="registerEmail" name="email" placeholder="nama@email.com" autocomplete="email" maxlength="254" required />
+          </div>
+          <div class="nd-login-field">
+            <label for="registerPassword">Kata Sandi</label>
+            <div class="nd-login-passwrap">
+              <input class="nd-login-input" type="password" id="registerPassword" name="password" placeholder="Minimal 8 karakter" autocomplete="new-password" minlength="8" maxlength="128" required />
+              <button type="button" class="nd-login-eye" data-toggle-password-for="registerPassword" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="nd-login-field">
+            <label for="registerPasswordConfirm">Ulangi Kata Sandi</label>
+            <input class="nd-login-input" type="password" id="registerPasswordConfirm" name="passwordConfirm" placeholder="Ketik ulang kata sandi" autocomplete="new-password" minlength="8" maxlength="128" required />
+          </div>
+          <button type="submit" class="nd-login-submit" id="registerSubmitBtn">Buat Akun Gratis</button>
+          <p class="nd-login-switch">Sudah punya akun? <button type="button" data-auth-goto="login">Masuk di sini</button></p>
+        </form>
+      </div>
+
+      <p class="nd-login-dbnote" id="dbStatusNote">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+        <span id="dbStatusText">Memeriksa koneksi database akun…</span>
+      </p>
+
+      <div class="nd-login-perks" aria-hidden="true">
+        <span>Koleksi tersinkron</span>
+        <span>Riwayat lintas perangkat</span>
+        <span>Tanpa iklan</span>
+      </div>
+    </section>
+
+    <p class="nd-login-foot">NodataNime — Streaming Anime Sub Indo HD 360p–1080p</p>
+  </main>
+
+  <script src="/js/login.js?v=7.3" defer></script>
+</body>
+</html>

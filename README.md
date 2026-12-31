@@ -43,7 +43,17 @@
 | `GET` | `/api/anime/stream-proxy?url=:encodedUrl` | HTTP `206` Range video proxy dengan *Referer* otomatis & proteksi SSRF |
 | `GET` | `/api/community` | Obrolan komunitas live + kartu Info Komunitas resmi |
 | `POST` | `/api/community/messages` | Kirim obrolan komunitas (dengan proteksi rate-limit & balasan) |
+| `GET` | `/api/auth/status` | Status login & driver database aktif (`supabase`/`appwrite`/`local-json`) |
+| `POST` | `/api/auth/register` | Daftar akun penonton baru (`{username, email, password}`) + cookie sesi |
+| `POST` | `/api/auth/login` | Masuk dengan email/username + kata sandi |
+| `POST` | `/api/auth/logout` | Keluar (sesi dihapus di server) |
+| `GET` | `/api/auth/me` | Profil user yang sedang masuk |
+| `GET`/`PUT` | `/api/auth/data` | Sinkronisasi watchlist & riwayat tontonan ke database akun |
 | `GET` | `/api/rea/evidence` | Laporan Reverse-Engineering & *Obligation Ledger* REA |
+
+---
+
+- **Akun Penonton (Login/Daftar)**: halaman `/login` dengan tombol Masuk di topbar beranda, kata sandi ter-hash `scrypt`, sesi cookie HttpOnly, serta Koleksi & Riwayat yang tersinkron ke database gratis **Supabase** (sudah dibuatkan otomatis, region Singapore) — mendukung juga **Appwrite** dan fallback JSON lokal zero-config. Lihat [`docs/AUTH_LOGIN_DAN_DB.md`](docs/AUTH_LOGIN_DAN_DB.md).
 
 ---
 
