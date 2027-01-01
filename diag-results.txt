@@ -1,0 +1,58 @@
+runner-ip-check:
+20.120.231.214
+
+===== 1 DIRECT no-referrer (persis seperti video kita) =====
+HTTP/2 404 
+content-type: text/html
+server: cloudflare
+cf-ray: a7323bb96d48227a-SEA
+
+===== 2 DIRECT Referer animeverse.id =====
+HTTP/2 404 
+content-type: text/html
+server: cloudflare
+cf-ray: a7323bbaeef4342b-SEA
+
+===== 3 DIRECT Referer ylnime.com =====
+HTTP/2 404 
+content-type: text/html
+server: cloudflare
+cf-ray: a7323bbc694bca2f-SEA
+
+===== 4 DIRECT Referer nodatanime =====
+HTTP/2 404 
+content-type: text/html
+server: cloudflare
+cf-ray: a7323bbcbc358b85-SEA
+
+===== 5 PROXY production chunk-1 (Range 0-1023) =====
+HTTP/2 502 
+content-type: application/json; charset=utf-8
+server: Vercel
+content-length: 79
+
+===== 6 PROXY production chunk-2 (Range 3670016-3672039) =====
+HTTP/2 502 
+content-type: application/json; charset=utf-8
+server: Vercel
+content-length: 79
+
+===== 7 PIXELDIRECT pixeldrain /api/file =====
+HTTP/1.1 404 Not Found
+Access-Control-Allow-Origin: *
+Content-Type: application/json
+Content-Length: 94
+
+===== 8 PROXY production pixeldrain =====
+HTTP/2 502 
+content-type: application/json; charset=utf-8
+server: Vercel
+content-length: 79
+
+===== 9 PROXY production tanpa parameter url (harus 400) =====
+HTTP/2 400 
+content-type: application/json; charset=utf-8
+server: Vercel
+content-length: 70
+
+DIAG DONE
