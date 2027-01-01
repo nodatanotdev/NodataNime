@@ -2601,13 +2601,20 @@ async function renderWatchView({ series = "", episode = "", ep = "", refresh = f
   const { data } = await apiGet(`/api/anime/episode?${qs.toString()}`);
   state.currentWatch = data;
 
-  const playableStreams = (data.streams || []).filter((s) => s.type === "mp4");
+  const mp4Streams = (data.streams || []).filter((s) => s.type === "mp4");
+  const pixeldrainStreams = (data.streams || []).filter(
+    (s) => s.type === "download" && /pixeldrain\.com\/api\/file\//i.test(s.url || "")
+  );
+  const playableStreams = [...mp4Streams, ...pixeldrainStreams];
   const allStreams = data.streams || [];
   const activePool = playableStreams.length ? playableStreams : allStreams;
   const initialStreamIndex = pickInitialDefaultStreamIndex(activePool);
   let currentStreamIndex = initialStreamIndex;
   let currentUseProxy = false;
   let triedFallbackIndices = new Set();
+  let attemptChain = [];
+  let attemptPos = 0;
+  let playbackWatchdogTimer = null;
 
   const currentEpDisplay = formatEpisodeItemDisplay(
     { title: data.title, number: data.episodeNumber },
@@ -2734,7 +2741,7 @@ async function renderWatchView({ series = "", episode = "", ep = "", refresh = f
                       .join("")}
                     ${
                       activePool[initialStreamIndex] &&
-                      activePool[initialStreamIndex].type === "mp4" &&
+                      activePool[initialStreamIndex].type !== "embed" &&
                       activePool[initialStreamIndex].proxyUrl
                         ? `<button
                             type="button"
@@ -3059,15 +3066,116 @@ async function renderWatchView({ series = "", episode = "", ep = "", refresh = f
     const proxyBtn = document.getElementById("proxyServerBtn");
     const proxyLabel = document.getElementById("proxyServerBtnLabel");
     const candidate = activePool[idx];
-    if (!proxyBtn || !candidate || candidate.type !== "mp4" || !candidate.proxyUrl) return;
+    if (!proxyBtn || !candidate || candidate.type === "embed" || !candidate.proxyUrl) return;
     proxyBtn.dataset.streamIdx = String(idx);
     if (proxyLabel) {
       proxyLabel.textContent = `Proxy (${candidate.resolution || "720p"})`;
     }
   }
 
+  // Rantai percobaan otomatis: direct stream terpilih -> proxy-nya (Referer
+  // server disuntikkan proxy sehingga hotlink-block teratasi) -> server lain
+  // direct -> proxy server lain -> Pixeldrain. Sebelumnya proxy hanya bisa
+  // diklik manual, sehingga kegagalan direct = video error total di mata user.
+  function buildAttemptChain() {
+    const order = [];
+    const seen = new Set();
+    const pushIdx = (i) => {
+      if (i >= 0 && i < activePool.length && !seen.has(i)) {
+        seen.add(i);
+        order.push(i);
+      }
+    };
+    pushIdx(initialStreamIndex);
+    let guard = 0;
+    while (order.length < activePool.length && guard < activePool.length + 2) {
+      guard += 1;
+      const next = pickNextFallbackStreamIndex(activePool, new Set(order));
+      if (next === -1) break;
+      pushIdx(next);
+    }
+    for (let i = 0; i < activePool.length; i += 1) pushIdx(i);
+    const chain = [];
+    for (const idx of order) {
+      const st = activePool[idx];
+      chain.push({ index: idx, useProxy: false });
+      if (st?.proxyUrl && st.type !== "embed") chain.push({ index: idx, useProxy: true });
+    }
+    return chain;
+  }
+
+  function renderFinalStreamFailure() {
+    const mount = document.getElementById("videoMount");
+    if (playbackWatchdogTimer) {
+      clearTimeout(playbackWatchdogTimer);
+      playbackWatchdogTimer = null;
+    }
+    if (!mount) return;
+    mount.innerHTML = `
+      <div class="nd-player-unavailable">
+        <img
+          src="${esc(safeUrl(data.poster, "/assets/no-cover.svg"))}"
+          alt="${esc(data.animeTitle)}"
+          class="nd-player-unavailable-poster"
+          referrerpolicy="no-referrer"
+        />
+        <strong style="font-size:1rem;color:#fff;">Semua server video gagal dimuat</strong>
+        <p style="max-width:460px;font-size:0.83rem;color:var(--text-secondary);line-height:1.55;margin:0;">
+          Direct, Proxy, dan mirror cadangan untuk episode ini tidak merespons. Coba muat ulang
+          (kami akan mengambil URL stream live terbaru) atau laporkan ke admin.
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+          <button type="button" id="retryAllStreamsBtn" class="nd-btn nd-btn-primary" style="padding:9px 16px;font-size:0.82rem;">
+            ${SVG_ICONS.zap} Muat Ulang Stream Live
+          </button>
+          <button type="button" class="nd-btn nd-btn-telegram" style="padding:9px 16px;font-size:0.82rem;" data-open-admin-contact="stream">
+            ${SVG_ICONS.telegram} Laporkan ke Admin
+          </button>
+        </div>
+      </div>
+    `;
+    document.getElementById("retryAllStreamsBtn")?.addEventListener("click", () => {
+      showToast("Memuat ulang stream live terbaru...");
+      renderWatchView({
+        series: series || data.seriesSlug,
+        episode: episode || data.episodeId,
+        ep,
+        refresh: true,
+      });
+    });
+  }
+
+  function advanceToNextAttempt() {
+    if (!attemptChain.length) attemptChain = buildAttemptChain();
+    let pos = attemptPos + 1;
+    while (pos < attemptChain.length) {
+      const att = attemptChain[pos];
+      const st = activePool[att.index];
+      const urlOk = att.useProxy ? st?.proxyUrl : st?.url;
+      if (st && urlOk) break;
+      pos += 1;
+    }
+    if (pos >= attemptChain.length) {
+      showToast("Semua server video gagal. Gunakan tombol Muat Ulang di player.");
+      renderFinalStreamFailure();
+      return false;
+    }
+    attemptPos = pos;
+    const att = attemptChain[pos];
+    const st = activePool[att.index];
+    showToast(`Mengalihkan otomatis ke ${st.label}${att.useProxy ? " (Proxy)" : ""}...`);
+    syncProxyButtonTarget(att.index);
+    highlightServerBtn(att.index, att.useProxy);
+    mountStream(att.index, att.useProxy, {
+      preservePlayback: true,
+      isAutoFallback: true,
+      skipChainSync: true,
+    });
+    return true;
+  }
+
   function mountStream(index, useProxy = false, options = {}) {
-    const { preservePlayback = false, isAutoFallback = false } = options;
+    const { preservePlayback = false, isAutoFallback = false, skipChainSync = false } = options;
     clearSkipIntroTimers();
 
     const prevVideoEl = preservePlayback ? document.getElementById("ndVideoEl") : null;
@@ -3083,6 +3191,17 @@ async function renderWatchView({ series = "", episode = "", ep = "", refresh = f
       triedFallbackIndices = new Set([index]);
     } else {
       triedFallbackIndices.add(index);
+    }
+    if (playbackWatchdogTimer) {
+      clearTimeout(playbackWatchdogTimer);
+      playbackWatchdogTimer = null;
+    }
+    if (!skipChainSync) {
+      if (!attemptChain.length) attemptChain = buildAttemptChain();
+      const chainPos = attemptChain.findIndex(
+        (a) => a.index === index && a.useProxy === Boolean(useProxy)
+      );
+      if (chainPos !== -1) attemptPos = chainPos;
     }
 
     const stream = activePool[index];
@@ -3246,19 +3365,26 @@ async function renderWatchView({ series = "", episode = "", ep = "", refresh = f
     });
 
     videoEl.addEventListener("error", () => {
-      const nextFallbackIdx = pickNextFallbackStreamIndex(activePool, triedFallbackIndices);
-      if (triedFallbackIndices.size <= 2 && nextFallbackIdx !== -1) {
-        const nextStream = activePool[nextFallbackIdx];
-        showToast(`Mengalihkan otomatis ke ${nextStream.label}...`);
-        syncProxyButtonTarget(nextFallbackIdx);
-        highlightServerBtn(nextFallbackIdx, false);
-        mountStream(nextFallbackIdx, false, { preservePlayback: true, isAutoFallback: true });
-      } else {
-        showToast(
-          "Server video sedang gangguan. Coba tombol Proxy atau klik 'Lapor Kendala' ke Admin."
-        );
-      }
+      advanceToNextAttempt();
     });
+
+    // Watchdog kemacetan total: CDN yang menggantung koneksi tanpa error membuat
+    // <video> hitam selamanya (readyState 0 tanpa event error). Lewati ke attempt berikut.
+    playbackWatchdogTimer = setTimeout(() => {
+      playbackWatchdogTimer = null;
+      const currentEl = document.getElementById("ndVideoEl");
+      if (currentEl === videoEl && videoEl.readyState === 0 && !videoEl.ended) {
+        advanceToNextAttempt();
+      }
+    }, 12000);
+    const clearPlaybackWatchdog = () => {
+      if (playbackWatchdogTimer) {
+        clearTimeout(playbackWatchdogTimer);
+        playbackWatchdogTimer = null;
+      }
+    };
+    videoEl.addEventListener("loadedmetadata", clearPlaybackWatchdog, { once: true });
+    videoEl.addEventListener("playing", clearPlaybackWatchdog, { once: true });
   }
 
   function highlightServerBtn(idx, useProxy) {

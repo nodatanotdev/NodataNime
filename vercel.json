@@ -4,7 +4,8 @@
   "outputDirectory": null,
   "functions": {
     "src/app.js": {
-      "includeFiles": "{data/**,views/**,public/**}"
+      "includeFiles": "{data/**,views/**,public/**}",
+      "maxDuration": 60
     },
     "public/app.js": {
       "includeFiles": "{data/**,views/**,public/**}"

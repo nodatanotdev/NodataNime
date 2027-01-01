@@ -357,15 +357,10 @@ class YlnimeClient {
         };
 
     // Tahap 2: Tentukan resolusi lain yang benar-benar ada berdasarkan `reso_ada` dari respons 720p (atau HTML)
-    const advertisedResos = Array.isArray(primary720?.reso_ada) && primary720.reso_ada.length > 0
-      ? primary720.reso_ada.map((r) => String(r).trim())
-      : parsedHtml.availableResolutions?.length > 0
-        ? parsedHtml.availableResolutions
-        : RESOLUTIONS;
-
-    const secondaryTargets = RESOLUTIONS.filter(
-      (r) => r !== "720p" && advertisedResos.includes(r)
-    );
+    // Server `yl_ep_json` sekarang hanya melaporkan reso yang DIMINTA di `reso_ada`
+    // (mis. minta 720p -> reso_ada=["720p"]), jadi jangan jadikan itu daftar target.
+    // Probe semua resolusi secara paralel; mismatch `reso_dipakai` disaring di bawah.
+    const secondaryTargets = RESOLUTIONS.filter((r) => r !== "720p");
 
     const secondaryResults = await Promise.all(
       secondaryTargets.map((reso) =>

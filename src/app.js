@@ -104,7 +104,16 @@ export function createApp() {
     return next();
   });
 
-  app.use(compression());
+  app.use(
+    compression({
+      filter: (req) =>
+        !(
+          req.path &&
+          (req.path.startsWith("/api/anime/stream-proxy") ||
+            req.path.startsWith("/api/anime/image-proxy"))
+        ),
+    })
+  );
   // 128kb cukup untuk sinkronisasi watchlist/riwayat akun (PUT /api/auth/data)
   // sekaligus tetap membatasi ukuran body secara ketat.
   app.use(express.json({ limit: "128kb", strict: true }));
