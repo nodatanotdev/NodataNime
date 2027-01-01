@@ -1,0 +1,33 @@
+name: video-diag
+on:
+  push:
+    branches: [arena/cd94cba5-nodatanime]
+    paths: [".github/workflows/video-diag.yml"]
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe upstream video & production proxy
+        run: |
+          UA='Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36'
+          DIRECT='https://s3.animeverse.id/One%20Piece%20%28Sub%20Indo%29/One%20Piece%20%28Sub%20Indo%29%20-%20Episode%201180%20%5B720p%5D.mp4'
+          PIXEL='https://pixeldrain.com/api/file/w8v729h3'
+          PROXY='https://nodatanime.vercel.app/api/anime/stream-proxy'
+          probe() {
+            echo "===== $1 ====="
+            shift
+            curl -sS --max-time 45 -o /dev/null -D - "$@" 2>&1 | grep -iE '^(HTTP/|location:|content-type:|content-length:|content-range:|accept-ranges:|server:|cf-ray:|access-control-allow-origin:|curl:)' | head -25
+            echo
+          }
+          echo "runner-ip-check:"; curl -sS --max-time 15 https://api.ipify.org || true; echo; echo
+          probe "1 DIRECT no-referrer (persis seperti <video> kita)" -H "User-Agent: $UA" -H 'Origin: https://nodatanime.vercel.app' -r 0-1023 "$DIRECT"
+          probe "2 DIRECT Referer animeverse.id" -H "User-Agent: $UA" -H 'Referer: https://animeverse.id/' -r 0-1023 "$DIRECT"
+          probe "3 DIRECT Referer ylnime.com" -H "User-Agent: $UA" -H 'Referer: https://ylnime.com/' -r 0-1023 "$DIRECT"
+          probe "4 DIRECT Referer nodatanime (tanpa no-referrer)" -H "User-Agent: $UA" -H 'Referer: https://nodatanime.vercel.app/' -r 0-1023 "$DIRECT"
+          probe "5 PROXY production chunk-1 (Range 0-1023)" -H "User-Agent: $UA" -r 0-1023 "$PROXY?url=$(python3 -c "import urllib.parse;print(urllib.parse.quote('$DIRECT',safe=''))")"
+          probe "6 PROXY production chunk-2 (Range 3670016-...)" -H "User-Agent: $UA" -r 3670016-3672039 "$PROXY?url=$(python3 -c "import urllib.parse;print(urllib.parse.quote('$DIRECT',safe=''))")"
+          probe "7 PIXELDIRECT pixeldrain /api/file" -H "User-Agent: $UA" -r 0-1023 "$PIXEL"
+          probe "8 PROXY production pixeldrain" -H "User-Agent: $UA" -r 0-1023 "$PROXY?url=$(python3 -c "import urllib.parse;print(urllib.parse.quote('$PIXEL',safe=''))")"
+          probe "9 PROXY production tanpa parameter url (harus 400 JSON)" "$PROXY"
+          echo "DIAG DONE"
