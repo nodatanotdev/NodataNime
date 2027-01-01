@@ -49,7 +49,134 @@ function buildDetailFromCachedCard(card) {
  * Tier 2: Upstream `https://apps.animekita.org/api/v1.2.5` Adapter
  * Tier 3: Verified YLnime Live Snapshot Store (100% Uptime Fallback)
  */
+
+function normalizeTitleKey(value = "") {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Mengisi slug banner hero yang kosong dari parser live dengan mencocokkan
+ * judulnya terhadap katalog/seksi lain (live & snapshot). Banner yang tetap
+ * tidak ter-resolve dibuang agar frontend tidak menampilkan tombol mati.
+ * Diekspor untuk pengujian unit.
+ */
+export function resolveBannerSlugs(banners = [], pools = []) {
+  if (!Array.isArray(banners) || banners.length === 0) return [];
+
+  const flattenPool = (pool) => {
+    if (Array.isArray(pool)) return pool;
+    if (pool && typeof pool === "object") {
+      return Object.values(pool).filter(Array.isArray).flat();
+    }
+    return [];
+  };
+
+  const byTitle = new Map();
+  const register = (item) => {
+    if (!item || typeof item !== "object") return;
+    if (!item.slug && !item.rawSlug) return;
+    const slug = item.slug || toSeriesToken(item.rawSlug);
+    const record = {
+      slug,
+      rawSlug: item.rawSlug || fromSeriesToken(slug),
+      episodeId: item.episodeId || "",
+      episode: item.episode || "",
+      synopsis: item.synopsis || "",
+      genres: Array.isArray(item.genres) ? item.genres : [],
+      score: item.score || "",
+    };
+    for (const title of [item.title, item.name]) {
+      const key = normalizeTitleKey(title);
+      if (key && !byTitle.has(key)) byTitle.set(key, record);
+    }
+  };
+
+  for (const banner of banners) register(banner);
+  for (const pool of pools) {
+    for (const item of flattenPool(pool)) register(item);
+  }
+
+  const resolved = [];
+  const seenSlugs = new Set();
+  for (const banner of banners) {
+    if (!banner || typeof banner !== "object") continue;
+    let slug = banner.slug || "";
+    let rawSlug = banner.rawSlug || "";
+    let hit = null;
+    if (!slug) {
+      hit = byTitle.get(normalizeTitleKey(banner.title)) || null;
+      if (!hit) continue; // Tidak ter-resolve: buang daripada menampilkan tombol mati.
+      slug = hit.slug;
+      rawSlug = rawSlug || hit.rawSlug;
+    }
+    if (seenSlugs.has(slug)) continue;
+    seenSlugs.add(slug);
+    const hitSynopsis = hit?.synopsis || "";
+    const bannerSynopsis = banner.synopsis || "";
+    resolved.push({
+      ...banner,
+      slug,
+      rawSlug,
+      episodeId: banner.episodeId || hit?.episodeId || "",
+      episode: banner.episode || hit?.episode || "",
+      synopsis:
+        hitSynopsis.length > bannerSynopsis.length ? hitSynopsis : bannerSynopsis,
+      genres:
+        Array.isArray(banner.genres) && banner.genres.length
+          ? banner.genres
+          : hit?.genres || banner.genres || [],
+      score: banner.score || hit?.score || "",
+    });
+  }
+  return resolved;
+}
+
+
+/**
+ * Memilih hasil pencarian yang cocok untuk judul banner tertentu.
+ * Prioritas cocok persis (ternormalisasi); fallback cocok-subset hanya
+ * bila kunci terpendek cukup panjang agar tidak salah pilih judul.
+ */
+export function pickBannerSearchHit(title = "", items = []) {
+  const key = normalizeTitleKey(title);
+  if (!key || !Array.isArray(items)) return null;
+  const usable = items.filter((item) => item && (item.slug || item.rawSlug));
+  const exact = usable.find((item) => normalizeTitleKey(item.title) === key);
+  if (exact) return exact;
+  return (
+    usable.find((item) => {
+      const k = normalizeTitleKey(item.title);
+      return k.length >= 8 && (key.includes(k) || k.includes(key));
+    }) || null
+  );
+}
+
 export class AnimeService {
+  async _resolveBannersViaSearch(banners = []) {
+    const settled = await Promise.allSettled(
+      banners.map(async (banner) => {
+        const items = await ylnimeClient.scrapeSearch(banner.title);
+        const hit = pickBannerSearchHit(banner.title, items);
+        if (!hit?.slug) return null;
+        return {
+          ...banner,
+          slug: hit.slug,
+          rawSlug: hit.rawSlug || fromSeriesToken(hit.slug),
+          episodeId: banner.episodeId || hit.episodeId || "",
+          episode: banner.episode || hit.episode || "",
+        };
+      })
+    );
+    return settled
+      .filter((entry) => entry.status === "fulfilled" && entry.value?.slug)
+      .map((entry) => entry.value);
+  }
+
   async getHome() {
     return appCache.remember("home:v4", async () => {
       try {
@@ -58,9 +185,43 @@ export class AnimeService {
           ylnimeClient.scrapeCommunityFeed().catch(() => snapshotStore.getCommunityFeed()),
         ]);
         const snap = snapshotStore.getHome();
+        let resolvedBanners = resolveBannerSlugs(liveHome.banners, [
+          liveHome.topAnime,
+          liveHome.latestReleases,
+          liveHome.ongoing,
+          snap.banners,
+          snapshotStore.data.catalog,
+          snapshotStore.data.ongoing,
+          snapshotStore.data.latestReleases,
+          snapshotStore.data.rekomendasi,
+          Object.values(snapshotStore.data.details || {}),
+        ]);
+        if (resolvedBanners.length < liveHome.banners.length) {
+          const resolvedKeys = new Set(
+            resolvedBanners.map((b) => normalizeTitleKey(b.title))
+          );
+          const unresolved = liveHome.banners.filter(
+            (b) => b?.slug && !resolvedKeys.has(normalizeTitleKey(b.title))
+          );
+          if (unresolved.length) {
+            const viaSearch = await this._resolveBannersViaSearch(unresolved).catch(
+              () => []
+            );
+            if (viaSearch.length) {
+              const order = new Map(
+                liveHome.banners.map((b, idx) => [normalizeTitleKey(b.title), idx])
+              );
+              resolvedBanners = [...resolvedBanners, ...viaSearch].sort(
+                (a, b) =>
+                  (order.get(normalizeTitleKey(a.title)) ?? 99) -
+                  (order.get(normalizeTitleKey(b.title)) ?? 99)
+              );
+            }
+          }
+        }
         const rawHome = {
           dataSource: "live-ylnime",
-          banners: (liveHome.banners.length ? liveHome.banners : snap.banners).slice(0, 8),
+          banners: (resolvedBanners.length ? resolvedBanners : snap.banners).slice(0, 8),
           topAnime: liveHome.topAnime.today.length ? liveHome.topAnime : snap.topAnime,
           latestReleases: liveHome.latestReleases.length ? liveHome.latestReleases : snap.latestReleases,
           ongoing: liveHome.ongoing.length ? liveHome.ongoing : snap.ongoing,
