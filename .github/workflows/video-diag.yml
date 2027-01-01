@@ -11,61 +11,92 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Probe live YLnime episode & URL segar vs snapshot
+      - name: Probe URL segar hasil dekode ylBuka
         run: |
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
           OUT=diag-results.txt
           : > "$OUT"
           log(){ echo "$@" | tee -a "$OUT"; }
           probe(){
-            echo "===== $1 ====="
+            log "===== $1 ====="
             shift
-            curl -sS --max-time 45 -o /dev/null -D - "$@" 2>&1 | grep -iE '^(HTTP/|location:|content-type:|content-length:|content-range:|accept-ranges:|server:|cf-ray:|curl:)' | head -12
-            echo
+            curl -sS --max-time 45 -o /dev/null -D - "$@" 2>&1 | grep -iE '^(HTTP/|location:|content-type:|content-length:|content-range:|accept-ranges:|server:|cf-ray:|curl:)' | head -12 | tee -a "$OUT"
+            log ""
           }
 
-          log "### A. Warmup sesi YLnime (tiru ylnimeClient.warmupSession)"
-          curl -sS --max-time 30 -c cookies.txt -D - -o /dev/null -H "User-Agent: $UA" https://ylnime.com/ 2>&1 | grep -iE '^(HTTP/|set-cookie:|server:|cf-ray:|curl:)' | head -12 | tee -a "$OUT"
-          log "cookies.txt:"; cat cookies.txt | tee -a "$OUT"; log ""
-
+          curl -sS --max-time 30 -c cookies.txt -o /dev/null -H "User-Agent: $UA" https://ylnime.com/
           EPURL='https://ylnime.com/index.php?series=1piece-sub-indo&episode=al-150441-1180'
-          log "### B. HTML episode live (dengan cookie sesi)"
-          curl -sS --max-time 40 -b cookies.txt -c cookies.txt -H "User-Agent: $UA" -H "Referer: https://ylnime.com/" -o ep.html -w 'HTTP %{http_code} size %{size_download}\n' "$EPURL" | tee -a "$OUT"
-          log "link s3/pixeldrain di HTML:"
-          grep -oE 'https://(s3\.animeverse\.id|pixeldrain\.com|[^"'\'' ]*animekita[^"'\'' ]*)[^"'\'' <>]*' ep.html 2>/dev/null | sort -u | head -15 | tee -a "$OUT"
-          log "fragmen 'streams =' (400 char pertama bila ada):"
-          grep -oE 'streams[^;]{0,400}' ep.html 2>/dev/null | head -2 | tee -a "$OUT"
+          curl -sS --max-time 40 -b cookies.txt -c cookies.txt -H "User-Agent: $UA" -H "Referer: https://ylnime.com/" -o ep.html "$EPURL"
+
+          log "### A. Sumber fungsi ylBuka dari HTML episode"
+          grep -oE 'function ylBuka[^<]{0,600}' ep.html | head -1 | tee -a "$OUT"
+          grep -oE 'ylBuka\s*=\s*[^<]{0,600}' ep.html | head -1 | tee -a "$OUT"
           log ""
 
-          for RESO in 720p 1080p 480p; do
-            log "### C. yl_ep_json reso=$RESO"
-            curl -sS --max-time 40 -b cookies.txt -H "User-Agent: $UA" -H 'Accept: application/json, text/plain, */*' -H 'X-Requested-With: XMLHttpRequest' -H "Referer: $EPURL" -o "ep-$RESO.json" -w 'HTTP %{http_code} size %{size_download}\n' "https://ylnime.com/index.php?yl_ep_json=1&episode=al-150441-1180&series=1piece-sub-indo&reso=$RESO" | tee -a "$OUT"
-            head -c 1500 "ep-$RESO.json" | tee -a "$OUT"; log ""; log ""
-          done
+          curl -sS --max-time 40 -b cookies.txt -H "User-Agent: $UA" -H 'Accept: application/json, text/plain, */*' -H 'X-Requested-With: XMLHttpRequest' -H "Referer: $EPURL" -o ep-720p.json "https://ylnime.com/index.php?yl_ep_json=1&episode=al-150441-1180&series=1piece-sub-indo&reso=720p"
+          log "### B. Dekode semua link dari yl_ep_json 720p (OP ep1180)"
+          python3 - << 'PY' | tee -a "$OUT"
+          import base64, json
+          data = json.load(open("ep-720p.json"))
+          for s in data.get("streams", []):
+              link = s.get("link", "")
+              decoded = link
+              if link.startswith("~"):
+                  try:
+                      decoded = base64.b64decode(link[1:]).decode("utf-8", "replace")[::-1]
+                  except Exception as e:
+                      decoded = f"DECODE-ERR {e}"
+              print(f"reso={s.get('reso')} provide={s.get('provide')} raw={link[:40]}... -> {decoded}")
+          PY
+          log ""
 
-          log "### D. Probe URL live yang baru diekstrak (720p pertama dari JSON/HTML)"
-          FRESH=$(grep -oE 'https://s3\.animeverse\.id/[^"'\'' \\]+' ep-720p.json ep.html 2>/dev/null | head -1 | cut -d: -f2-)
-          log "FRESH720=$FRESH"
-          if [ -n "$FRESH" ]; then
-            probe "-D1 FRESH direct no-referrer" -H "User-Agent: $UA" -r 0-1023 "$FRESH"
-            probe "-D2 FRESH direct Referer ylnime" -H "User-Agent: $UA" -H 'Referer: https://ylnime.com/' -r 0-1023 "$FRESH"
-          fi
-          FRESHP=$(grep -oE 'https://pixeldrain\.com/api/file/[A-Za-z0-9]+' ep-720p.json ep.html 2>/dev/null | head -1 | cut -d: -f2-)
-          log "FRESHPIXEL=$FRESHP"
-          if [ -n "$FRESHP" ]; then
-            probe "-D3 FRESH pixeldrain direct" -H "User-Agent: $UA" -r 0-1023 "$FRESHP"
-          fi
+          FRESH720=$(python3 -c "
+          import base64, json
+          d = json.load(open('ep-720p.json'))
+          for s in d.get('streams', []):
+              if str(s.get('provide')) == '871':
+                  print(base64.b64decode(s['link'][1:]).decode()[::-1]); break
+          ")
+          FRESHPIX=$(python3 -c "
+          import base64, json
+          d = json.load(open('ep-720p.json'))
+          for s in d.get('streams', []):
+              if 'pixeldrain' in base64.b64decode(s['link'][1:]).decode()[::-1]:
+                  print(base64.b64decode(s['link'][1:]).decode()[::-1]); break
+          ")
+          log "FRESH_S3_720=$FRESH720"
+          log "FRESH_PIXEL=$FRESHPIX"
+          log ""
+          probe "B1 FRESH S3 direct no-referrer" -H "User-Agent: $UA" -H 'Origin: https://nodatanime.vercel.app' -r 0-1023 "$FRESH720"
+          probe "B2 FRESH S3 direct Referer ylnime" -H "User-Agent: $UA" -H 'Referer: https://ylnime.com/' -r 0-1023 "$FRESH720"
+          probe "B3 FRESH S3 direct Referer animeverse" -H "User-Agent: $UA" -H 'Referer: https://animeverse.id/' -r 0-1023 "$FRESH720"
+          probe "B4 FRESH Pixeldrain direct" -H "User-Agent: $UA" -r 0-1023 "$FRESHPIX"
 
-          log "### E. Probe URL snapshot lain (pola kerusakan)"
-          probe "-E1 Slime S4 ep21 720p S3 snapshot" -H "User-Agent: $UA" -r 0-1023 'https://s3.animeverse.id/Tensei%20shitara%20Slime%20Datta%20Ken%20Season%204%20%28Sub%20Indo%29/Tensei%20shitara%20Slime%20Datta%20Ken%20Season%204%20%28Sub%20Indo%29%20-%20Episode%2021%20%5B720p%5D.mp4'
-          probe "-E2 OP1180 1080p S3 snapshot" -H "User-Agent: $UA" -r 0-1023 'https://s3.animeverse.id/One%20Piece%20%28Sub%20Indo%29/One%20Piece%20%28Sub%20Indo%29%20-%20Episode%201180%20%5B1080p%5D.mp4'
-          probe "-E3 Slime pixeldrain snapshot C1wT92aX" -H "User-Agent: $UA" -r 0-1023 'https://pixeldrain.com/api/file/C1wT92aX'
-          probe "-E4 OP1180 720p TANPA encoding kurung (literal)" -g -H "User-Agent: $UA" -r 0-1023 'https://s3.animeverse.id/One%20Piece%20(Sub%20Indo)/One%20Piece%20(Sub%20Indo)%20-%20Episode%201180%20[720p].mp4'
-          log "DIAG2 DONE"
+          log "### C. Episode kedua: Slime S4 ep21 via yl_ep_json"
+          EP2='https://ylnime.com/index.php?series=slime-s4-sub-indo&episode=al-153297-21'
+          curl -sS --max-time 40 -b cookies.txt -H "User-Agent: $UA" -H 'Accept: application/json, text/plain, */*' -H 'X-Requested-With: XMLHttpRequest' -H "Referer: $EP2" -o ep2.json "https://ylnime.com/index.php?yl_ep_json=1&episode=al-153297-21&series=slime-s4-sub-indo&reso=720p"
+          python3 - << 'PY' | tee -a "$OUT"
+          import base64, json
+          try:
+              data = json.load(open("ep2.json"))
+              print("ok ==", data.get("ok"), "streams ==", len(data.get("streams") or []))
+              for s in data.get("streams", []):
+                  link = s.get("link", "")
+                  decoded = base64.b64decode(link[1:]).decode("utf-8", "replace")[::-1] if link.startswith("~") else link
+                  print(f"reso={s.get('reso')} provide={s.get('provide')} raw-prefix={link[:8]} -> {decoded}")
+          except Exception as e:
+              print("parse error:", e, open("ep2.json").read()[:300])
+          PY
+          log ""
+
+          log "### D. Snapshot lain (konfirmasi 404 massal)"
+          probe "D1 Slime ep21 720p S3 snapshot" -H "User-Agent: $UA" -r 0-1023 'https://s3.animeverse.id/Tensei%20shitara%20Slime%20Datta%20Ken%20Season%204%20%28Sub%20Indo%29/Tensei%20shitara%20Slime%20Datta%20Ken%20Season%204%20%28Sub%20Indo%29%20-%20Episode%2021%20%5B720p%5D.mp4'
+          probe "D2 Slime pixeldrain snapshot" -H "User-Agent: $UA" -r 0-1023 'https://pixeldrain.com/api/file/C1wT92aX'
+          log "DIAG3 DONE"
       - name: Commit hasil probe kembali ke branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add diag-results.txt
-          git commit -m "ci(diag): hasil probe live episode & URL segar" || echo "tidak ada perubahan"
+          git commit -m "ci(diag): hasil probe URL segar dekode ylBuka" || echo "tidak ada perubahan"
           git push || echo "push dilewati"
