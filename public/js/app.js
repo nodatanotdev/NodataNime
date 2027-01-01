@@ -1849,7 +1849,9 @@ function renderHeroSlide(banners, idx) {
         </div>
         <h1 class="nd-hero-title">${esc(b.title)}</h1>
         <p class="nd-hero-synopsis">${esc(b.synopsis || "")}</p>
-        <div class="nd-hero-actions">
+        ${
+          b.slug
+            ? `<div class="nd-hero-actions">
           <button
             type="button"
             class="nd-btn nd-btn-primary"
@@ -1862,10 +1864,12 @@ function renderHeroSlide(banners, idx) {
           <button type="button" class="nd-btn nd-btn-secondary" data-open-series="${esc(b.slug)}">
             <span>Detail &amp; Episode</span>
           </button>
-        </div>
+        </div>`
+            : ""
+        }
       </div>
       ${
-        showPosterShowcase
+        showPosterShowcase && b.slug
           ? `<div class="nd-hero-poster-showcase" data-open-series="${esc(b.slug)}" aria-hidden="true">
               <img
                 src="${esc(posterSrc)}"
@@ -3440,7 +3444,7 @@ document.addEventListener("click", async (e) => {
   }
 
   const cardEl = e.target.closest("[data-card-slug]");
-  if (cardEl) {
+  if (cardEl && (cardEl.dataset.cardSlug || cardEl.dataset.cardEp)) {
     const slug = cardEl.dataset.cardSlug;
     const ep = cardEl.dataset.cardEp;
     if (ep) navigate({ series: slug, episode: ep });
@@ -3449,13 +3453,13 @@ document.addEventListener("click", async (e) => {
   }
 
   const openSeriesBtn = e.target.closest("[data-open-series]");
-  if (openSeriesBtn) {
+  if (openSeriesBtn && openSeriesBtn.dataset.openSeries) {
     navigate({ series: openSeriesBtn.dataset.openSeries });
     return;
   }
 
   const watchSeriesBtn = e.target.closest("[data-watch-series]");
-  if (watchSeriesBtn) {
+  if (watchSeriesBtn && watchSeriesBtn.dataset.watchSeries) {
     const targetSeries = watchSeriesBtn.dataset.watchSeries;
     const targetEp = watchSeriesBtn.dataset.watchEp;
     if (targetEp) {

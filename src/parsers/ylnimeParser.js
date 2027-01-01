@@ -377,14 +377,90 @@ export function parseSchedule(html) {
 /**
  * Mem-parsing halaman beranda `index.php` YLnime (Hero Banner, Top Anime, Baru Rilis, Sedang Tayang).
  */
+
+function safeDecodeSegment(segment = "") {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
+ * Mengambil slug series dari sebuah href banner dengan berbagai kemungkinan
+ * format tautan YLnime: query `series=`, token episode (`episode=...__slug`),
+ * path `/anime/<slug>`, atau segmen path `<slug>-sub-indo`.
+ */
+export function slugFromBannerHref(href = "") {
+  const raw = String(href || "").replace(/&amp;/g, "&").trim();
+  if (!raw || raw === "#" || /^(javascript|data|vbscript):/i.test(raw)) return "";
+  const series = extractQueryParam(raw, "series");
+  if (series) return series;
+  const episode = extractQueryParam(raw, "episode");
+  if (episode) {
+    const derived = fromEpisodeToken(episode).seriesSlug;
+    if (derived) return derived;
+  }
+  try {
+    const parsed = new URL(raw, `${YLNIME_BASE_URL}/`);
+    const segments = parsed.pathname.split("/").filter(Boolean).map(safeDecodeSegment);
+    for (const segment of segments) {
+      if (/^[a-z0-9][a-z0-9-]*-sub-indo$/i.test(segment)) return segment;
+    }
+    const animeIdx = segments.findIndex((seg) => seg.toLowerCase() === "anime");
+    if (animeIdx >= 0 && segments[animeIdx + 1]) return segments[animeIdx + 1];
+  } catch {
+    // Abaikan href yang tidak dapat diparsing sebagai URL.
+  }
+  return "";
+}
+
+/**
+ * Mengekstrak slug series dari satu slide carousel hero YLnime.
+ * Mencoba (berurutan): atribut data-* pada slide, lalu tautan
+ * `series=`/`episode=`/`/anime/`, lalu atribut data-* pada turunan slide.
+ */
+export function extractBannerSeriesSlug($, slide) {
+  const slideSlug =
+    slide.attr("data-series") ||
+    slide.attr("data-slug") ||
+    slide.attr("data-series-slug") ||
+    "";
+  if (slideSlug) return slideSlug;
+
+  const selectorPriority = [
+    'a[href*="series="]',
+    'a[href*="episode="]',
+    'a[href*="/anime/"]',
+    "a[href]",
+  ];
+  for (const selector of selectorPriority) {
+    const links = slide.find(selector).toArray();
+    for (const el of links) {
+      const slug = slugFromBannerHref($(el).attr("href") || "");
+      if (slug) return slug;
+    }
+  }
+
+  const inner = slide.find("[data-series], [data-slug], [data-series-slug]").first();
+  if (inner.length) {
+    return (
+      inner.attr("data-series") ||
+      inner.attr("data-slug") ||
+      inner.attr("data-series-slug") ||
+      ""
+    );
+  }
+  return "";
+}
+
 export function parseHome(html) {
   const $ = cheerio.load(html);
   const banners = [];
 
   $(".carousel-item").each((_, el) => {
     const slide = $(el);
-    const linkEl = slide.find('a[href*="series="]').first();
-    const rawSlug = extractQueryParam(linkEl.attr("href") || "", "series");
+    const rawSlug = extractBannerSeriesSlug($, slide);
     const title = cleanText(slide.find("h2, h1, .carousel-caption h2").first().text());
     const primaryBannerEl = slide.find("img.banner-img, img").not('[alt="Advertisement"]').first();
     const resolvedBanner = extractBestImageUrl($, primaryBannerEl, slide);
