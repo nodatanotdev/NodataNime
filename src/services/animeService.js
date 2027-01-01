@@ -627,9 +627,9 @@ export class AnimeService {
       banner: enrichedArtwork.banner,
       episodes: detail?.episodes?.length ? detail.episodes : snapEp.episodes || [],
     };
-    if (fallbackPayload.streamAvailable) {
-      appCache.set(cacheKey, fallbackPayload);
-    }
+    // Payload snapshot SENGAJA tidak di-cache: URL stream snapshot bisa basi/mati
+    // (S3/Pixeldrain 404) sehingga request berikutnya wajib mencoba scrape live
+    // segar dulu, bukan mengembalikan cache snapshot yang sama berulang-ulang.
     return fallbackPayload;
   }
 

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "nodatanime-pwa-v7.3";
+const CACHE_VERSION = "nodatanime-pwa-v7.4";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const API_CACHE = `${CACHE_VERSION}-api`;
 
@@ -7,10 +7,10 @@ const PRECACHE_URLS = [
   "/login",
   "/offline.html",
   "/manifest.webmanifest",
-  "/css/styles.css?v=7.3",
-  "/js/app.js?v=7.3",
-  "/js/login.js?v=7.3",
-  "/js/auth-ui.js?v=7.3",
+  "/css/styles.css?v=7.4",
+  "/js/app.js?v=7.4",
+  "/js/login.js?v=7.4",
+  "/js/auth-ui.js?v=7.4",
   "/assets/favicon.svg",
   "/assets/no-cover.svg",
   "/assets/no-banner.svg",

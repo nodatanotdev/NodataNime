@@ -207,7 +207,11 @@ export async function handleStreamProxy(req, res) {
   }
 
   const abortController = new AbortController();
-  req.on("close", () => abortController.abort());
+  // Pantau putusnya respons (bukan request): di runtime serverless event
+  // `close` pada request dapat terpicu lebih awal dari akhir streaming.
+  res.on("close", () => {
+    if (!res.writableEnded) abortController.abort();
+  });
 
   try {
     const upstream = await fetchWithSafeRedirects(targetUrl, {

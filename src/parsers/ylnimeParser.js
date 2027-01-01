@@ -71,6 +71,33 @@ export function sanitizeHttpUrl(rawUrl = "") {
   }
 }
 
+/**
+ * Mendekode link stream ter-obfuscate YLnime (fungsi JS `ylBuka` di halaman episode).
+ * Format: `~` + base64(reverse(URL)). Parser lama mengharapkan URL mentah sehingga
+ * SELURUH stream live terfilter `sanitizeHttpUrl` -- inilah akar "semua video error":
+ * episode selalu jatuh ke snapshot yang URL-nya sudah 404.
+ * URL polos diteruskan apa adanya; hasil dekode yang tidak berformat http ditolak.
+ */
+export function decodeObfuscatedStreamLink(rawLink = "") {
+  const str = String(rawLink || "")
+    .trim()
+    .replace(/\\\//g, "/");
+  if (!str) return "";
+  if (/^https?:\/\//i.test(str)) return str;
+  const core = (str.startsWith("~") ? str.slice(1) : str).trim();
+  if (core.length < 16 || !/^[A-Za-z0-9+/=_-]+$/.test(core)) return "";
+  try {
+    const b64 = core.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = Buffer.from(b64, "base64").toString("utf8");
+    const reversed = [...decoded].reverse().join("");
+    if (/^https?:\/\//i.test(reversed)) return reversed;
+    if (/^https?:\/\//i.test(decoded)) return decoded;
+  } catch {
+    // Bukan link ter-obfuscate yang valid -- biarkan pemanggil menolaknya.
+  }
+  return "";
+}
+
 const AD_OR_TRACKER_IMAGE_RE =
   /(?:\/admin\/ad_media\/|histats\.com|profitableratecpmnetwork|\/spacer\.gif|\/blank\.gif|1x1\.gif)/i;
 
@@ -796,7 +823,7 @@ export function parseEpisodeHtml(html, fallbackSeriesSlug = "", fallbackEpisodeI
   $("script").each((_, scriptEl) => {
     const content = $(scriptEl).html() || "";
     const match = content.match(
-      /(?:(?:const|let|var)\s+|window\.)(?:streams|initialStreams|epStreams)\s*=\s*(\[[\s\S]*?\])\s*;?/
+      /(?:(?:const|let|var)\s+|window\.)?(?:streams|initialStreams|epStreams)\s*=\s*(?:ylBuka\s*\()?\s*(\[[\s\S]*?\])\s*\)?\s*;?/
     );
     if (match && match[1]) {
       try {
@@ -882,7 +909,8 @@ export function normalizeEpisodeStreams({
   const streams = [];
 
   for (const raw of rawStreamPool) {
-    const link = sanitizeHttpUrl(raw?.link || raw?.url || "");
+    const decodedLink = decodeObfuscatedStreamLink(raw?.link || raw?.url || "");
+    const link = sanitizeHttpUrl(decodedLink || raw?.link || raw?.url || "");
     if (!link || seenLinks.has(link)) continue;
     seenLinks.add(link);
 
